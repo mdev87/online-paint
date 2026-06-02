@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نقاشی همزمان</title>
+  <script type="module" crossorigin src="/assets/index-1kICHu1i.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-DHdXADhk.css">
+</head>
+
+<body class="bg-[#273124] font-[vazirmatn]">
+
+  <div id="clearButton" class="bg-[#2E3A2A] absolute top-5 left-25 text-white flex items-center p-2 h-[48px] cursor-pointer rounded-md select-none">پاک کردن</div>
+
+  <div x-data="{ isOpen: false }" class="bg-[#2E3A2A] absolute top-5 left-5 p-2 rounded-md shadow-2xl">
+    <div @click="isOpen = !isOpen" id="currentColor" class="border-2 border-white w-8 h-8 cursor-pointer rounded-md col-span-1 ms-auto" style="background-color: black;"></div>
+    <div class="absolute left-0 grid grid-cols-7 sm:grid-cols-9 xl:grid-cols-12 gap-2 w-max bg-[#2E3A2A] p-4 rounded-md h-0 overflow-hidden pointer-events-none opacity-0 transition-all duration-300" id="colorBox" :class="isOpen && 'opacity-100 !pointer-events-auto'" :style="isOpen && {height: $el.scrollHeight+`px`}"></div>
+  </div>
+
+  <canvas id="canvas" class="bg-green-100 rounded-xl mx-auto mt-[4.7rem] mb-4 rendering-pixelated"></canvas>
+</body>
+
+</html>

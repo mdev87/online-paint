@@ -1,0 +1,22 @@
+@import "vazirmatn/Vazirmatn-Variable-font-face.css";
+@import "tailwindcss";
+
+@layer components {
+    .color-box-item {
+        @apply aspect-square w-8 h-8 cursor-pointer rounded-md col-span-1;
+    }
+
+    .collapsible {
+        @apply h-0 opacity-0 overflow-hidden transition-[height] duration-500 pointer-events-none;
+    }
+
+    .collapsible.is-open {
+        @apply opacity-100 pointer-events-auto;
+    }
+}
+
+@layer utilities {
+    .rendering-pixelated {
+        image-rendering: pixelated;
+    }
+}

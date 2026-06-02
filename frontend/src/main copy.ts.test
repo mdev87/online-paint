@@ -1,0 +1,191 @@
+import "./style.css"
+import Alpine from "alpinejs"
+import Paint from "./Paint"
+import { io } from "socket.io-client"
+
+Alpine.start()
+
+let paint = new Paint(document.getElementById("canvas") as HTMLCanvasElement, "#000000", 10)
+const lastPoints: Record<string, [number, number]> = {};
+
+
+function resize(): void {
+    const canvas = paint.canvas;
+
+    const winH = window.innerHeight;
+    const winW = window.innerWidth;
+    const rect = canvas.getBoundingClientRect();
+    const style = window.getComputedStyle(canvas);
+
+    // const marginTop = parseFloat(style.marginTop) || 0;
+    const marginBottom = parseFloat(style.marginBottom) || 0;
+    // const marginYSum = marginTop + marginBottom;
+
+    // const marginRight = parseFloat(style.marginRight) || 0
+    // const marginLeft = parseFloat(style.marginLeft) || 0
+    // const marginXSum = marginRight + marginLeft;
+
+    // حساب ارتفاع جدید بدون دخالت CSS inline
+    const newH = Math.floor(winH - rect.top - marginBottom);
+    const newX = Math.floor(winW - 50);
+    canvas.height = newH;
+    canvas.width = newX;
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    resize();
+    window.addEventListener('resize', resize);
+});
+
+
+
+
+
+
+const colorBox = document.getElementById("colorBox") as HTMLDivElement
+const currentSelectedColor = document.getElementById("currentColor") as HTMLDivElement
+
+const colors: string[] = [
+    "#FF5733",
+    "#33FF57",
+    "#3357FF",
+    "#F1C40F",
+    "#9B59B6",
+    "#1ABC9C",
+    "#E74C3C",
+    "#2ECC71",
+    "#3498DB",
+    "#E67E22",
+    "#E84393",
+    "#D35400",
+    "#16A085",
+    "#2980B9",
+    "#8E44AD",
+    "#C0392B",
+    "#27AE60",
+    "#F39C12",
+    "#BDC3C7",
+    "#34495E",
+    "#7F8C8D",
+    "#95A5A6",
+    "#FF6B6B",
+    "#6BCB77",
+    "#4D96FF",
+    "#FFC300",
+    "#FF5733",
+    "#C70039",
+    "#900C3F",
+    "#581845",
+    "#00B894",
+    "#00CEC9",
+    "#0984E3",
+    "#6C5CE7",
+    "#FD79A8",
+    "#E17055",
+    "#D63031",
+    "#74B9FF",
+    "#55EFC4",
+    "#81ECEC",
+    "#000000",
+]
+let colorItems: HTMLDivElement[] = []
+
+for (let i = 0; i < colors.length; i++) {
+    const colorItem = document.createElement("div")
+    colorItem.className = "color-box-item"
+    colorItem.style.backgroundColor = colors[i]
+
+    colorItem.addEventListener('click', () => {
+        paint.color = colors[i]
+        currentSelectedColor.style.backgroundColor = colors[i]
+        currentSelectedColor.click();
+    })
+
+
+    colorBox.appendChild(colorItem)
+    colorItems.push(colorItem)
+}
+
+
+
+
+
+interface DrawData {
+    x: number;
+    y: number;
+    isNewLine: boolean;
+    color: string;
+    id: string;
+}
+
+const socket = io('http://192.168.1.7:3000');
+
+
+let isNewLine = false;
+
+const whenStartDrawing = () => { isNewLine = true };
+paint.canvas.addEventListener('mousedown', whenStartDrawing);
+paint.canvas.addEventListener('touchstart', whenStartDrawing);
+
+paint.whenDrawing = (point: number[]) => {
+    socket.emit('draw', {
+        x: point[0],
+        y: point[1],
+        isNewLine: isNewLine,
+        color: currentSelectedColor.style.backgroundColor
+    });
+    isNewLine = false;
+}
+
+socket.on('draw', (data: DrawData) => {
+    const ctx = paint.canvas.getContext("2d")!;
+    ctx.strokeStyle = data.color;
+    ctx.lineWidth = paint.strokeWidth;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+
+    if (data.isNewLine || !lastPoints[data.id]) {
+        ctx.moveTo(data.x, data.y);
+    } else {
+        ctx.moveTo(...lastPoints[data.id]);
+    }
+
+    ctx.lineTo(data.x, data.y);
+    ctx.stroke();
+
+    lastPoints[data.id] = [data.x, data.y];
+});
+
+socket.on('history', (history: DrawData[]) => {
+    for (const data of history) {
+        const ctx = paint.canvas.getContext("2d")!;
+        ctx.strokeStyle = data.color;
+        ctx.lineWidth = paint.strokeWidth;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+
+        if (data.isNewLine || !lastPoints[data.id]) {
+            ctx.moveTo(data.x, data.y);
+        } else {
+            ctx.moveTo(...lastPoints[data.id]);
+        }
+
+        ctx.lineTo(data.x, data.y);
+        ctx.stroke();
+
+        lastPoints[data.id] = [data.x, data.y];
+    }
+});
+
+
+socket.on('clear-history', () => {
+    paint.clearPaint();
+});
+
+
+(document.getElementById('clearButton') as HTMLDivElement).addEventListener('click', () => {
+    paint.clearPaint();
+    socket.emit('clear-history');
+})

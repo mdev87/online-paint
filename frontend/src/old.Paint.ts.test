@@ -1,0 +1,178 @@
+export default class Paint {
+    public whenDrawing: ((point: number[]) => void) | (() => void) | null = null
+
+    // Brush color and size
+    public color: string
+    public strokeWidth: number
+
+    // Drawing state
+    private latestPoint: number[] = []
+    private drawing: boolean = false
+
+    // Set up our drawing context
+    public canvas: HTMLCanvasElement
+    private context: CanvasRenderingContext2D
+
+    private BUTTON: number = 0b01
+
+    constructor(
+        canvas: HTMLCanvasElement,
+        defaultColor: string = "#3d34a5",
+        strokeWidth: number = 5.5
+    ) {
+        this.color = defaultColor
+        this.strokeWidth = strokeWidth
+        this.canvas = canvas
+        this.context = canvas.getContext("2d", { willReadFrequently: true })!
+
+        this.registerEvents()
+    }
+
+    public getPaintData() {
+        return this.context.getImageData(0, 0, this.canvas.width, this.canvas.height)
+    }
+
+    public putPaintData(paintData: ImageData) {
+        return this.context.putImageData(paintData, 0, 0)
+    }
+
+
+    // Drawing functions
+    public continueStroke(newPoint: number[], isNewLine: boolean = false, color: string | null = null) {
+        if (isNewLine) {
+            this.context.beginPath();
+            this.context.moveTo(newPoint[0], newPoint[1]);
+        } else {
+            this.context.beginPath();
+            this.context.moveTo(this.latestPoint[0], this.latestPoint[1]);
+        }
+
+        this.context.strokeStyle = color ?? this.color;
+        this.context.lineWidth = this.strokeWidth;
+        this.context.lineCap = "round";
+        this.context.lineJoin = "round";
+        this.context.lineTo(newPoint[0], newPoint[1]);
+        this.context.stroke();
+
+        this.latestPoint = newPoint;
+    }
+
+    public clearPaint() {
+        this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    }
+
+
+    // Event helpers
+    private startStroke(point: number[]) {
+        this.drawing = true
+        this.latestPoint = point
+    }
+
+    private mouseButtonIsDown(buttons: number) {
+        return (this.BUTTON & buttons) === this.BUTTON
+    }
+
+
+
+
+    // Event handlers
+    private mouseMove(evt: Event) {
+        if (!this.drawing) {
+            return
+        }
+        
+        let mousePoint = [
+            (evt as MouseEvent).offsetX,
+            (evt as MouseEvent).offsetY,
+        ]
+
+        this.continueStroke(mousePoint)
+
+        if (this.whenDrawing) {
+            this.whenDrawing(mousePoint)
+        }
+    }
+
+    private mouseDown(evt: MouseEvent) {
+        if (this.drawing) {
+            return
+        }
+        evt.preventDefault()
+        this.canvas.addEventListener("mousemove", this.mouseMove.bind(this), false)
+        this.startStroke([evt.offsetX, evt.offsetY])
+    }
+
+    private mouseEnter(evt: MouseEvent) {
+        if (!this.mouseButtonIsDown(evt.buttons) || this.drawing) {
+            return
+        }
+        this.mouseDown(evt)
+    }
+
+    private endStroke(evt: MouseEvent) {
+        if (!this.drawing) {
+            return
+        }
+        this.drawing = false
+        evt.currentTarget?.removeEventListener(
+            "mousemove",
+            this.mouseMove,
+            false
+        )
+    }
+
+
+
+    // Touch events
+    private getTouchPoint(evt: TouchEvent) {
+        if (!evt.currentTarget) {
+            return [0, 0]
+        }
+        const rect = (
+            evt.currentTarget as HTMLCanvasElement
+        ).getBoundingClientRect()
+        const touch = evt.targetTouches[0]
+        return [touch.clientX - rect.left, touch.clientY - rect.top]
+    }
+
+    private touchStart(evt: TouchEvent) {
+        if (this.drawing) {
+            return
+        }
+        evt.preventDefault()
+        this.startStroke(this.getTouchPoint(evt))
+    }
+
+    private touchMove(evt: TouchEvent) {
+        if (!this.drawing) {
+            return
+        }
+
+        let touchPoint = this.getTouchPoint(evt)
+
+        this.continueStroke(touchPoint)
+
+        if (this.whenDrawing) {
+            this.whenDrawing(touchPoint)
+        }
+    }
+
+    private touchEnd() {
+        this.drawing = false
+    }
+
+
+
+    // Register event handlers
+    private registerEvents() {
+        this.canvas.addEventListener("mousedown", this.mouseDown.bind(this), false)
+        this.canvas.addEventListener("mouseup", this.endStroke.bind(this), false)
+        this.canvas.addEventListener("mouseout", this.endStroke.bind(this), false)
+        this.canvas.addEventListener("mouseenter", this.mouseEnter.bind(this))
+
+        this.canvas.addEventListener("touchstart", this.touchStart.bind(this), false)
+        this.canvas.addEventListener("touchend", this.touchEnd.bind(this), false)
+        this.canvas.addEventListener("touchcancel", this.touchEnd.bind(this), false)
+        this.canvas.addEventListener("touchmove", this.touchMove.bind(this), false)
+    }
+}
